@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "{app.py,toll_engine.py,data/all_india_toll_plazas.json}",
+      "excludeFiles": "{data/raw/**,data/*.csv,data/nhai_toll_plazas.json,scrape_india_tolls.py,test_toll_engine.py,public/**}"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index.py"
+    }
+  ]
+}

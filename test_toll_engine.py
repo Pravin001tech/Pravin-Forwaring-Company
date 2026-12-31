@@ -9,6 +9,7 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+from api.index import handler as VercelHandler
 from app import TollAppHandler
 from toll_engine import (
     TollDataset,
@@ -88,9 +89,28 @@ class TollEngineTests(unittest.TestCase):
                 self.assertTrue(health["ok"])
                 self.assertEqual(health["dataset"]["total_records"], 1713)
 
+            with opener.open(f"http://127.0.0.1:{port}/static/app.js", timeout=5) as r:
+                self.assertEqual(r.status, 200)
+                self.assertIn(b"calculateRoute", r.read())
+
             with opener.open(f"http://127.0.0.1:{port}/api/plazas?q=Khalapur", timeout=5) as r:
                 plazas = json.loads(r.read().decode("utf-8"))
                 self.assertGreaterEqual(plazas["count"], 1)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_vercel_handler_entrypoint(self) -> None:
+        server = ThreadingHTTPServer(("127.0.0.1", 0), VercelHandler)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            with opener.open(f"http://127.0.0.1:{port}/api/health", timeout=5) as r:
+                health = json.loads(r.read().decode("utf-8"))
+                self.assertTrue(health["ok"])
+                self.assertEqual(health["dataset"]["total_records"], 1713)
         finally:
             server.shutdown()
             server.server_close()

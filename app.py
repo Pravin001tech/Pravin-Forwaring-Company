@@ -19,7 +19,7 @@ from toll_engine import TollDataset, compute_fuel_cost
 
 ROOT_DIR = Path(__file__).resolve().parent
 DATA_PATH = ROOT_DIR / "data" / "all_india_toll_plazas.json"
-STATIC_DIR = ROOT_DIR / "static"
+STATIC_DIR = ROOT_DIR / "public"
 
 USER_AGENT = "IndiaTollRouteCalculator/1.0 (local-app)"
 _CACHE_LOCK = threading.Lock()
@@ -172,8 +172,8 @@ class TollAppHandler(BaseHTTPRequestHandler):
     dataset: TollDataset
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
-        # Keep console logs concise
-        print(f"[HTTP] {self.address_string()} - {format % args}", flush=True)
+        # Keep console logs concise and avoid reverse DNS lookups on serverless
+        print(f"[HTTP] {format % args}", flush=True)
 
     def _send_json(self, status: int, payload: Any) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -207,8 +207,9 @@ class TollAppHandler(BaseHTTPRequestHandler):
 
         if path.startswith("/static/"):
             rel = path[len("/static/") :]
-            target = (STATIC_DIR / rel).resolve()
-            if not str(target).startswith(str(STATIC_DIR.resolve())):
+            static_assets = (STATIC_DIR / "static").resolve()
+            target = (static_assets / rel).resolve()
+            if not str(target).startswith(str(static_assets)):
                 self.send_error(403, "Forbidden")
                 return
             self._send_file(target)
