@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>India Toll &amp; Route Cost Calculator</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <header class="app-header">
+        <div class="brand-row">
+          <div>
+            <h1>India Toll &amp; Route Calculator</h1>
+            <p id="dataset-badge" class="subtitle">Loading dataset…</p>
+          </div>
+          <label class="toggle-pill" title="Render all toll plazas across India on map">
+            <input type="checkbox" id="toggle-all-plazas" />
+            <span>All Plazas</span>
+          </label>
+        </div>
+      </header>
+
+      <section class="panel form-panel">
+        <div class="presets-row">
+          <span class="presets-label">Quick routes:</span>
+          <button type="button" class="preset-btn" data-origin="Mumbai, Maharashtra" data-dest="Pune, Maharashtra">Mumbai → Pune</button>
+          <button type="button" class="preset-btn" data-origin="New Delhi, Delhi" data-dest="Jaipur, Rajasthan">Delhi → Jaipur</button>
+          <button type="button" class="preset-btn" data-origin="Bengaluru, Karnataka" data-dest="Chennai, Tamil Nadu">Bengaluru → Chennai</button>
+          <button type="button" class="preset-btn" data-origin="Hyderabad, Telangana" data-dest="Vijayawada, Andhra Pradesh">Hyd → Vijayawada</button>
+        </div>
+
+        <form id="route-form" autocomplete="off">
+          <div class="endpoints-box">
+            <div class="input-group autocomplete-wrap">
+              <label for="origin-input">Origin</label>
+              <input id="origin-input" type="text" placeholder="e.g., Mumbai, Maharashtra" required />
+              <div id="origin-suggestions" class="suggestions hidden"></div>
+            </div>
+
+            <button type="button" id="swap-btn" class="swap-btn" title="Swap origin and destination">⇅</button>
+
+            <div class="input-group autocomplete-wrap">
+              <label for="dest-input">Destination</label>
+              <input id="dest-input" type="text" placeholder="e.g., Pune, Maharashtra" required />
+              <div id="dest-suggestions" class="suggestions hidden"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="input-group">
+              <label for="vehicle-select">Vehicle Class</label>
+              <select id="vehicle-select">
+                <option value="car" selected>Car / Jeep / Van</option>
+                <option value="two_wheeler">2-Wheeler (NHAI Exempt)</option>
+                <option value="lcv">LCV (Light Commercial)</option>
+                <option value="bus_truck">Bus / Truck (2-Axle)</option>
+                <option value="multiaxle_3_axle">3-Axle Commercial</option>
+                <option value="axle_4_to_6">4 to 6 Axle</option>
+                <option value="axle_7_plus">7+ Axle</option>
+                <option value="hcm_eme">HCM / EME</option>
+              </select>
+            </div>
+            <div class="input-group">
+              <label for="trip-select">Journey Type</label>
+              <select id="trip-select">
+                <option value="single" selected>Single Journey</option>
+                <option value="return">Return (Within 24h)</option>
+                <option value="monthly">Monthly Pass</option>
+                <option value="commercial">Commercial (Local)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="input-group">
+              <label for="fuel-select">Fuel / EV</label>
+              <select id="fuel-select">
+                <option value="petrol" selected>Petrol</option>
+                <option value="diesel">Diesel</option>
+                <option value="cng">CNG</option>
+                <option value="ev">Electric (EV)</option>
+              </select>
+            </div>
+            <div class="input-group">
+              <label for="mileage-input" id="mileage-label">Mileage (km/L)</label>
+              <input id="mileage-input" type="number" step="0.5" min="1" value="16" />
+            </div>
+            <div class="input-group">
+              <label for="fuel-price-input" id="fuel-price-label">Price (₹/L)</label>
+              <input id="fuel-price-input" type="number" step="0.5" min="0" value="103.5" />
+            </div>
+          </div>
+
+          <div class="buffer-row">
+            <label for="buffer-range">Corridor Match Buffer: <strong id="buffer-value">150 m</strong></label>
+            <input id="buffer-range" type="range" min="50" max="400" step="25" value="150" />
+          </div>
+
+          <button type="submit" id="calculate-btn" class="primary-btn">Calculate Toll &amp; Fuel Cost</button>
+        </form>
+      </section>
+
+      <div id="status-banner" class="status-banner hidden"></div>
+
+      <section id="results-section" class="results-section hidden">
+        <div class="section-title">Route Options</div>
+        <div id="route-cards" class="route-cards"></div>
+
+        <div id="audit-warning" class="audit-warning hidden"></div>
+
+        <div class="section-title-row">
+          <span class="section-title">Toll Plazas Along Route</span>
+          <span id="plaza-count-chip" class="chip">0 plazas</span>
+        </div>
+        <div id="plaza-list" class="plaza-list"></div>
+      </section>
+    </aside>
+
+    <main class="map-wrap">
+      <div id="map"></div>
+      <div class="map-legend">
+        <div><span class="dot dot-origin"></span> Origin</div>
+        <div><span class="dot dot-dest"></span> Destination</div>
+        <div><span class="dot dot-priced"></span> Priced Toll</div>
+        <div><span class="dot dot-zero"></span> Exempt / ₹0 / Closed-Loop</div>
+        <div><span class="dot dot-missing"></span> Missing State Rate</div>
+      </div>
+    </main>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
